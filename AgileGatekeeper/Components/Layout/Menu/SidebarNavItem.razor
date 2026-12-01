@@ -1,13 +1,18 @@
 @inject NavigationManager Navigation
+@implements IDisposable
 
-<NavLink href="@Href" Match="@Match" class="@GetLinkClass()" title="@(IsCollapsed ? Label : null)">
-    <div class="flex items-center gap-3">
-        <span class="material-symbols-outlined text-[19px] @(IsRouteActive() ? "text-white filled" : "text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-300")">
+@{
+    var active = IsRouteActive();
+}
+
+<NavLink href="@Href" Match="@Match" class="@GetLinkClass(active)" title="@(IsCollapsed ? Label : null)">
+    <div class="flex items-center gap-3 min-w-0">
+        <span class="material-symbols-outlined text-[19px] shrink-0 transition-colors @(active ? "text-white filled" : "text-slate-500 dark:text-slate-400")">
             @Icon
         </span>
         @if (!IsCollapsed)
         {
-            <span class="sidebar-text">@Label</span>
+            <span class="sidebar-text truncate @(active ? "text-white" : "text-slate-500 dark:text-slate-400")">@Label</span>
         }
     </div>
 
@@ -15,13 +20,13 @@
     {
         @if (BadgeCount > 0)
         {
-            <span class="w-5 h-5 rounded-full @(IsRouteActive() ? "bg-white text-blue-600" : "bg-blue-600/90 text-white") text-[11px] font-semibold flex items-center justify-center shadow-xs">
+            <span class="w-5 h-5 rounded-full @(active ? "bg-white text-blue-600" : "bg-blue-600/90 text-white") text-[11px] font-semibold flex items-center justify-center shadow-xs shrink-0">
                 @BadgeCount
             </span>
         }
-        else if (IsRouteActive())
+        else if (active)
         {
-            <span class="material-symbols-outlined text-[16px] text-white/90">chevron_right</span>
+            <span class="material-symbols-outlined text-[16px] text-white shrink-0">chevron_right</span>
         }
     }
 </NavLink>
@@ -45,9 +50,19 @@
     [Parameter]
     public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
 
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
     private bool IsRouteActive()
     {
-        var relative = Navigation.ToBaseRelativePath(Navigation.Uri).Trim('/');
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         var cleanRoute = Href.Trim('/');
 
         if (string.IsNullOrEmpty(cleanRoute))
@@ -59,13 +74,18 @@
                relative.StartsWith(cleanRoute + "/", StringComparison.OrdinalIgnoreCase);
     }
 
-    private string GetLinkClass()
+    private static string GetLinkClass(bool active)
     {
-        if (IsRouteActive())
+        if (active)
         {
-            return "flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-blue-600 text-white font-medium text-[13.5px] shadow-sm transition-all duration-150 cursor-pointer";
+            return "flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-blue-600 text-white font-semibold text-[13.5px] shadow-sm transition-all duration-150 cursor-pointer";
         }
 
-        return "flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50 text-[13.5px] font-medium transition-colors group cursor-pointer";
+        return "flex items-center justify-between px-3.5 py-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 text-[13.5px] font-medium transition-colors group cursor-pointer";
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
     }
 }

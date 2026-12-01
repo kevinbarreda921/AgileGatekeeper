@@ -1,0 +1,347 @@
+@page "/configuracion/menu-rol"
+@using AgileGatekeeper.Components.Pages.Configuracion.Components
+@inject IRoleService RoleService
+@inject IMenuService MenuService
+
+<PageTitle>Menú por Rol - Agile Gatekeeper</PageTitle>
+
+<div class="w-full max-w-7xl mx-auto space-y-6">
+    <!-- Encabezado -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                <span class="material-symbols-outlined text-[15px]">admin_panel_settings</span>
+                <span>Configurar sistema</span>
+            </div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Configurar menú por rol
+            </h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Selecciona un rol y activa las opciones de navegación que tendrá disponibles al iniciar sesión.
+            </p>
+        </div>
+
+        <a href="/configuracion/roles"
+           class="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-[13px] font-semibold transition-colors flex items-center justify-center gap-2 w-full sm:w-auto shrink-0">
+            <span class="material-symbols-outlined text-[18px]">manage_accounts</span>
+            <span>Administrar roles</span>
+        </a>
+    </div>
+
+    <!-- Alertas -->
+    @if (!string.IsNullOrWhiteSpace(_successBanner))
+    {
+        <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 text-[13px] font-medium flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                <span>@_successBanner</span>
+            </div>
+            <button type="button" @onclick="() => _successBanner = null" class="text-emerald-600/70 hover:text-emerald-700 cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_errorBanner))
+    {
+        <div class="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-[13px] font-medium flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">error</span>
+                <span>@_errorBanner</span>
+            </div>
+            <button type="button" @onclick="() => _errorBanner = null" class="text-red-500/70 hover:text-red-600 cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+        </div>
+    }
+
+    @if (_isLoadingInitial)
+    {
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-14 flex flex-col items-center justify-center gap-3 text-slate-400">
+            <span class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+            <span class="text-xs font-medium">Cargando catálogo de roles y menús…</span>
+        </div>
+    }
+    else
+    {
+        <!-- Distribución 12 columnas: selector de roles (4) + árbol de permisos (8) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Panel Izquierdo: Lista de Roles -->
+            <section class="lg:col-span-4 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-display text-sm font-bold text-slate-900 dark:text-white tracking-tight">
+                            1. Selecciona un rol
+                        </h2>
+                        <span class="text-xs font-medium text-slate-400 tabular-nums">@_roles.Count</span>
+                    </div>
+
+                    <div class="relative">
+                        <span class="material-symbols-outlined text-[17px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                        <input type="text"
+                               @bind="_roleFilter"
+                               @bind:event="oninput"
+                               placeholder="Filtrar roles…"
+                               class="w-full h-9 pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" />
+                    </div>
+                </div>
+
+                <div class="p-2.5 space-y-1 max-h-[540px] overflow-y-auto">
+                    @foreach (var role in FilteredRoles)
+                    {
+                        var isSelected = _selectedRole?.Id == role.Id;
+                        <button type="button"
+                                @key="role.Id"
+                                @onclick="() => SelectRoleAsync(role)"
+                                class="w-full text-left px-3.5 py-3 rounded-xl transition-all flex items-center justify-between gap-3 cursor-pointer @(isSelected
+                                    ? "bg-blue-600 text-white shadow-xs"
+                                    : "hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-200")">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[13.5px] font-semibold truncate">@role.Name</span>
+                                    @if (!role.IsActive)
+                                    {
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-medium @(isSelected ? "bg-white/20 text-white" : "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400")">
+                                            Inactivo
+                                        </span>
+                                    }
+                                </div>
+                                <div class="font-mono text-[11px] truncate @(isSelected ? "text-blue-100" : "text-slate-400 dark:text-slate-500")">
+                                    @role.Code
+                                </div>
+                            </div>
+
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums shrink-0 @(isSelected ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400")">
+                                @role.MenuCount
+                            </span>
+                        </button>
+                    }
+                </div>
+            </section>
+
+            <!-- Panel Derecho: Árbol de Menús -->
+            <section class="lg:col-span-8 rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle overflow-hidden">
+                @if (_selectedRole is null)
+                {
+                    <div class="p-12 text-center text-slate-400 dark:text-slate-500">
+                        <span class="material-symbols-outlined text-3xl mb-2">touch_app</span>
+                        <p class="text-sm font-medium">Selecciona un rol para configurar sus accesos.</p>
+                    </div>
+                }
+                else
+                {
+                    <!-- Toolbar del árbol -->
+                    <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="font-display text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                                2. Opciones habilitadas para <span class="text-blue-600 dark:text-blue-400">@_selectedRole.Name</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                                @SelectedLeafCount de @TotalLeafCount pantallas seleccionadas
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button"
+                                    @onclick="SelectAll"
+                                    disabled="@(_isLoadingPermissions || _isSaving)"
+                                    class="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                                Seleccionar todo
+                            </button>
+                            <button type="button"
+                                    @onclick="ClearSelection"
+                                    disabled="@(_isLoadingPermissions || _isSaving)"
+                                    class="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+                                Limpiar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Lista de nodos -->
+                    <div class="p-4 sm:p-5 space-y-2.5">
+                        @if (_isLoadingPermissions)
+                        {
+                            <div class="py-12 flex items-center justify-center">
+                                <span class="inline-block w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var item in _catalog)
+                            {
+                                <MenuPermissionNode @key="item.Id"
+                                                    Item="item"
+                                                    SelectedMenuIds="_selectedMenuIds"
+                                                    OnSelectionChanged="HandleSelectionChanged" />
+                            }
+                        }
+                    </div>
+
+                    <!-- Footer guardar -->
+                    <div class="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[16px] text-blue-600 dark:text-blue-400">info</span>
+                            <span>Los cambios se aplican de inmediato sobre el menú lateral y la protección de rutas.</span>
+                        </p>
+
+                        <button type="button"
+                                @onclick="HandleSaveAsync"
+                                disabled="@(_isLoadingPermissions || _isSaving)"
+                                class="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-[13px] font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0">
+                            @if (_isSaving)
+                            {
+                                <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                                <span>Guardando…</span>
+                            }
+                            else
+                            {
+                                <span class="material-symbols-outlined text-[18px]">save</span>
+                                <span>Guardar permisos</span>
+                            }
+                        </button>
+                    </div>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "rolId")]
+    public int? InitialRoleId { get; set; }
+
+    private bool _isLoadingInitial = true;
+    private bool _isLoadingPermissions;
+    private bool _isSaving;
+
+    private string _roleFilter = string.Empty;
+    private string? _successBanner;
+    private string? _errorBanner;
+
+    private IReadOnlyList<RoleItem> _roles = Array.Empty<RoleItem>();
+    private IReadOnlyList<MenuItem> _catalog = Array.Empty<MenuItem>();
+    private RoleItem? _selectedRole;
+    private HashSet<int> _selectedMenuIds = new();
+
+    private IEnumerable<RoleItem> FilteredRoles =>
+        string.IsNullOrWhiteSpace(_roleFilter)
+            ? _roles
+            : _roles.Where(r =>
+                r.Name.Contains(_roleFilter, StringComparison.OrdinalIgnoreCase) ||
+                r.Code.Contains(_roleFilter, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<MenuItem> AllLeaves =>
+        _catalog.SelectMany(item => item.IsGroup ? (IEnumerable<MenuItem>)item.Children : new[] { item });
+
+    private int TotalLeafCount => AllLeaves.Count();
+    private int SelectedLeafCount => AllLeaves.Count(leaf => _selectedMenuIds.Contains(leaf.Id));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var rolesTask = RoleService.GetRolesAsync();
+            var catalogTask = MenuService.GetMenuCatalogAsync();
+            await Task.WhenAll(rolesTask, catalogTask);
+
+            _roles = rolesTask.Result;
+            _catalog = catalogTask.Result;
+
+            var initialRole = InitialRoleId.HasValue
+                ? _roles.FirstOrDefault(r => r.Id == InitialRoleId.Value) ?? _roles.FirstOrDefault()
+                : _roles.FirstOrDefault();
+
+            if (initialRole is not null)
+            {
+                await SelectRoleAsync(initialRole);
+            }
+        }
+        catch (Exception)
+        {
+            _errorBanner = "No se pudo cargar el catálogo de roles y menús desde la base de datos.";
+        }
+        finally
+        {
+            _isLoadingInitial = false;
+        }
+    }
+
+    private async Task SelectRoleAsync(RoleItem role)
+    {
+        _selectedRole = role;
+        _successBanner = null;
+        _errorBanner = null;
+        _isLoadingPermissions = true;
+
+        try
+        {
+            var ids = await MenuService.GetMenuIdsByRoleAsync(role.Id);
+            _selectedMenuIds = ids.ToHashSet();
+        }
+        catch (Exception)
+        {
+            _selectedMenuIds = new HashSet<int>();
+            _errorBanner = $"No se pudieron cargar los permisos del rol \"{role.Name}\".";
+        }
+        finally
+        {
+            _isLoadingPermissions = false;
+        }
+    }
+
+    private void HandleSelectionChanged()
+    {
+        _successBanner = null;
+        _errorBanner = null;
+    }
+
+    private void SelectAll()
+    {
+        _selectedMenuIds = AllLeaves.Select(l => l.Id).ToHashSet();
+        _successBanner = null;
+        _errorBanner = null;
+    }
+
+    private void ClearSelection()
+    {
+        _selectedMenuIds.Clear();
+        _successBanner = null;
+        _errorBanner = null;
+    }
+
+    private async Task HandleSaveAsync()
+    {
+        if (_selectedRole is null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _successBanner = null;
+        _errorBanner = null;
+
+        // Enviamos solo los IDs de las hojas seleccionadas; el SP agrega los padres automáticamente
+        var leafIds = AllLeaves
+            .Where(leaf => _selectedMenuIds.Contains(leaf.Id))
+            .Select(leaf => leaf.Id)
+            .ToArray();
+
+        var result = await MenuService.SaveRoleMenusAsync(_selectedRole.Id, leafIds);
+        _isSaving = false;
+
+        if (!result.Succeeded)
+        {
+            _errorBanner = result.ErrorMessage;
+            return;
+        }
+
+        var roleId = _selectedRole.Id;
+        var roleName = _selectedRole.Name;
+
+        // Refrescar contadores de roles
+        _roles = await RoleService.GetRolesAsync();
+        _selectedRole = _roles.FirstOrDefault(r => r.Id == roleId);
+
+        _successBanner = $"Permisos de menú guardados correctamente para el rol \"{roleName}\".";
+    }
+}

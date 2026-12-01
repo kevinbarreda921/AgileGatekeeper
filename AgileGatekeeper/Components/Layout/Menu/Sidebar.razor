@@ -1,5 +1,6 @@
 @inject NavigationManager Navigation
 @inject IAuthService AuthService
+@inject IMenuService MenuService
 @implements IDisposable
 
 <aside class="@GetSidebarClasses()" id="sidebar">
@@ -38,14 +39,40 @@
             </button>
         </div>
 
-        <!-- Main Navigation Items -->
-        <nav class="space-y-1.5">
-            <SidebarNavItem Href="" Icon="home" Label="Dashboard" Match="NavLinkMatch.All" IsCollapsed="IsCollapsed" />
-            <SidebarNavItem Href="orders" Icon="local_shipping" Label="Orders" IsCollapsed="IsCollapsed" />
-            <SidebarNavItem Href="shipments" Icon="swap_horiz" Label="Shipments" IsCollapsed="IsCollapsed" />
-            <SidebarNavItem Href="map" Icon="explore" Label="Map Overview" IsCollapsed="IsCollapsed" />
-            <SidebarNavItem Href="messages" Icon="mail" Label="Messages" BadgeCount="@AuthService.CurrentUser.UnreadMessagesCount" IsCollapsed="IsCollapsed" />
-            <SidebarNavItem Href="settings" Icon="settings" Label="Settings" IsCollapsed="IsCollapsed" />
+        <!-- Navegación dinámica: proviene de security.menu según los roles del usuario -->
+        <nav class="space-y-1.5 overflow-y-auto max-h-[calc(100vh-16rem)] pr-0.5">
+            @if (_menuError is not null)
+            {
+                <div class="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-[12px] text-red-600 dark:text-red-400">
+                    @(IsCollapsed ? "!" : _menuError)
+                </div>
+            }
+            else if (_menu is null)
+            {
+                @for (var i = 0; i < 5; i++)
+                {
+                    <div class="h-10 rounded-xl bg-slate-100 dark:bg-slate-800/60 animate-pulse"></div>
+                }
+            }
+            else
+            {
+                @foreach (var item in _menu)
+                {
+                    if (item.IsGroup)
+                    {
+                        <SidebarNavGroup @key="item.Id" Item="item" IsCollapsed="IsCollapsed" />
+                    }
+                    else
+                    {
+                        <SidebarNavItem @key="item.Id"
+                                        Href="@(item.Route ?? string.Empty)"
+                                        Icon="@item.Icon"
+                                        Label="@item.Title"
+                                        Match="@(string.IsNullOrEmpty(item.Route) ? NavLinkMatch.All : NavLinkMatch.Prefix)"
+                                        IsCollapsed="IsCollapsed" />
+                    }
+                }
+            }
         </nav>
     </div>
 
@@ -79,9 +106,37 @@
     [Parameter]
     public EventCallback OnCloseMobile { get; set; }
 
-    protected override void OnInitialized()
+    private IReadOnlyList<MenuItem>? _menu;
+    private string? _menuError;
+
+    protected override async Task OnInitializedAsync()
     {
         Navigation.LocationChanged += HandleLocationChanged;
+        MenuService.OnMenuChanged += HandleMenuChanged;
+        await LoadMenuAsync();
+    }
+
+    private async Task LoadMenuAsync()
+    {
+        try
+        {
+            _menuError = null;
+            _menu = await MenuService.GetCurrentUserMenuAsync();
+        }
+        catch (Exception)
+        {
+            _menu = Array.Empty<MenuItem>();
+            _menuError = "No se pudo cargar el menú.";
+        }
+    }
+
+    private void HandleMenuChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await LoadMenuAsync();
+            StateHasChanged();
+        });
     }
 
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -120,5 +175,6 @@
     public void Dispose()
     {
         Navigation.LocationChanged -= HandleLocationChanged;
+        MenuService.OnMenuChanged -= HandleMenuChanged;
     }
 }

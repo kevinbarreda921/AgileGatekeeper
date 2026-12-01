@@ -33,7 +33,16 @@ GO
 
 -- ------------------------------------------------------------------------------
 -- 2. Limpieza de tablas existentes para recreación limpia
+-- (incluye tablas dependientes del script 02 para permitir re-ejecución)
 -- ------------------------------------------------------------------------------
+IF OBJECT_ID(N'security.rol_menu', N'U') IS NOT NULL
+    DROP TABLE security.rol_menu;
+GO
+
+IF OBJECT_ID(N'security.menu', N'U') IS NOT NULL
+    DROP TABLE security.menu;
+GO
+
 IF OBJECT_ID(N'security.usuario_rol', N'U') IS NOT NULL
     DROP TABLE security.usuario_rol;
 GO

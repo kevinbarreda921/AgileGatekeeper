@@ -1,0 +1,152 @@
+@* Nodo de permisos de menú (opción simple o grupo con submenús). *@
+
+@if (Item.IsGroup)
+{
+    var selectedChildrenCount = Item.Children.Count(c => SelectedMenuIds.Contains(c.Id));
+    var allChildrenSelected = Item.Children.Count > 0 && selectedChildrenCount == Item.Children.Count;
+    var someChildrenSelected = selectedChildrenCount > 0 && selectedChildrenCount < Item.Children.Count;
+
+    <div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/30 overflow-hidden">
+        <!-- Encabezado del grupo -->
+        <label class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+                <input type="checkbox"
+                       checked="@allChildrenSelected"
+                       @onchange="(e) => ToggleGroupAsync(e.Value is true)"
+                       class="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-600/30 cursor-pointer shrink-0" />
+                <div class="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">@Item.Icon</span>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[13.5px] font-semibold text-slate-900 dark:text-white truncate">@Item.Title</p>
+                    <p class="text-[11px] text-slate-400 dark:text-slate-500">
+                        Menú agrupador · <span class="tabular-nums">@selectedChildrenCount de @Item.Children.Count</span> submenús activos
+                    </p>
+                </div>
+            </div>
+
+            @if (allChildrenSelected)
+            {
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium shrink-0">
+                    Completo
+                </span>
+            }
+            else if (someChildrenSelected)
+            {
+                <span class="px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-[11px] font-medium shrink-0">
+                    Parcial
+                </span>
+            }
+        </label>
+
+        <!-- Submenús hijos -->
+        <div class="border-t border-slate-200/70 dark:border-slate-800 bg-white dark:bg-[#0f172a] divide-y divide-slate-100 dark:divide-slate-800/80 pl-6 sm:pl-10">
+            @foreach (var child in Item.Children)
+            {
+                var isChildChecked = SelectedMenuIds.Contains(child.Id);
+                <label @key="child.Id"
+                       class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <input type="checkbox"
+                               checked="@isChildChecked"
+                               @onchange="(e) => ToggleItemAsync(child.Id, e.Value is true)"
+                               class="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-600/30 cursor-pointer shrink-0" />
+                        <span class="material-symbols-outlined text-[18px] @(isChildChecked ? "text-blue-600 dark:text-blue-400 filled" : "text-slate-400") shrink-0">
+                            @child.Icon
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-[13px] font-medium text-slate-800 dark:text-slate-100 truncate">@child.Title</p>
+                            <p class="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate">/@child.Route</p>
+                        </div>
+                    </div>
+
+                    <span class="w-2 h-2 rounded-full shrink-0 @(isChildChecked ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700")"></span>
+                </label>
+            }
+        </div>
+    </div>
+}
+else
+{
+    var isChecked = SelectedMenuIds.Contains(Item.Id);
+    <label class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border transition-all cursor-pointer @(isChecked
+               ? "border-blue-600/40 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-500/30"
+               : "border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#0f172a] hover:bg-slate-50/70 dark:hover:bg-slate-800/40")">
+        <div class="flex items-center gap-3 min-w-0">
+            <input type="checkbox"
+                   checked="@isChecked"
+                   @onchange="(e) => ToggleItemAsync(Item.Id, e.Value is true)"
+                   class="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-600/30 cursor-pointer shrink-0" />
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 @(isChecked ? "bg-blue-100/80 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400" : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400")">
+                <span class="material-symbols-outlined text-[18px] @(isChecked ? "filled" : "")">@Item.Icon</span>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[13.5px] font-medium text-slate-900 dark:text-white truncate">@Item.Title</p>
+                <p class="text-[11px] font-mono text-slate-400 dark:text-slate-500 truncate">
+                    @(string.IsNullOrEmpty(Item.Route) ? "/" : "/" + Item.Route)
+                </p>
+            </div>
+        </div>
+
+        <span class="w-2 h-2 rounded-full shrink-0 @(isChecked ? "bg-blue-600" : "bg-slate-200 dark:bg-slate-700")"></span>
+    </label>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MenuItem Item { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public HashSet<int> SelectedMenuIds { get; set; } = new();
+
+    [Parameter]
+    public EventCallback OnSelectionChanged { get; set; }
+
+    private async Task ToggleItemAsync(int menuId, bool isChecked)
+    {
+        if (isChecked)
+        {
+            SelectedMenuIds.Add(menuId);
+        }
+        else
+        {
+            SelectedMenuIds.Remove(menuId);
+        }
+
+        await NotifyChangedAsync();
+    }
+
+    private async Task ToggleGroupAsync(bool isChecked)
+    {
+        foreach (var child in Item.Children)
+        {
+            if (isChecked)
+            {
+                SelectedMenuIds.Add(child.Id);
+            }
+            else
+            {
+                SelectedMenuIds.Remove(child.Id);
+            }
+        }
+
+        if (isChecked)
+        {
+            SelectedMenuIds.Add(Item.Id);
+        }
+        else
+        {
+            SelectedMenuIds.Remove(Item.Id);
+        }
+
+        await NotifyChangedAsync();
+    }
+
+    private async Task NotifyChangedAsync()
+    {
+        if (OnSelectionChanged.HasDelegate)
+        {
+            await OnSelectionChanged.InvokeAsync();
+        }
+    }
+}

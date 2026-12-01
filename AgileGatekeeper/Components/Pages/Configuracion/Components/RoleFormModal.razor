@@ -1,0 +1,162 @@
+@if (IsVisible)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+         @onclick="HandleBackdropClick">
+        <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-modal p-5 sm:p-6"
+             @onclick:stopPropagation="true">
+
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                        <span class="material-symbols-outlined text-[20px]">@(Model.IsNew ? "add_moderator" : "edit_attributes")</span>
+                    </div>
+                    <div>
+                        <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                            @(Model.IsNew ? "Crear nuevo rol" : "Editar rol")
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Define los datos del rol. Luego podrás asignarle accesos en Menú por rol.
+                        </p>
+                    </div>
+                </div>
+                <button type="button"
+                        @onclick="CloseAsync"
+                        disabled="@IsSaving"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer">
+                    <span class="material-symbols-outlined text-[19px]">close</span>
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+            {
+                <div class="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2">
+                    <span class="material-symbols-outlined text-[16px] shrink-0 mt-0.5">error</span>
+                    <span>@ErrorMessage</span>
+                </div>
+            }
+
+            <EditForm Model="Model" OnValidSubmit="HandleValidSubmit" class="mt-5 space-y-4">
+                <DataAnnotationsValidator />
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="role-code" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                            Código *
+                        </label>
+                        <InputText id="role-code"
+                                   @bind-Value="Model.Code"
+                                   placeholder="ej. supervisor_ti"
+                                   class="w-full h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all" />
+                        <ValidationMessage For="@(() => Model.Code)" class="text-xs text-red-500 mt-1" />
+                    </div>
+
+                    <div>
+                        <label for="role-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                            Nombre visible *
+                        </label>
+                        <InputText id="role-name"
+                                   @bind-Value="Model.Name"
+                                   placeholder="ej. Supervisor TI"
+                                   class="w-full h-10 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all" />
+                        <ValidationMessage For="@(() => Model.Name)" class="text-xs text-red-500 mt-1" />
+                    </div>
+                </div>
+
+                <div>
+                    <label for="role-desc" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                        Descripción
+                    </label>
+                    <InputTextArea id="role-desc"
+                                   @bind-Value="Model.Description"
+                                   rows="3"
+                                   placeholder="Describe las responsabilidades o alcance de este rol…"
+                                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all resize-none" />
+                    <ValidationMessage For="@(() => Model.Description)" class="text-xs text-red-500 mt-1" />
+                </div>
+
+                <!-- Estado activo -->
+                <div class="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
+                    <div>
+                        <p class="text-[13px] font-semibold text-slate-800 dark:text-slate-200">Rol activo</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Solo los roles activos otorgan acceso a sus opciones de menú configuradas.
+                        </p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <InputCheckbox @bind-Value="Model.IsActive" class="sr-only peer" />
+                        <div class="w-10 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-4"></div>
+                    </label>
+                </div>
+
+                <!-- Acciones -->
+                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button"
+                            @onclick="CloseAsync"
+                            disabled="@IsSaving"
+                            class="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer w-full sm:w-auto">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            disabled="@IsSaving"
+                            class="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-[13px] font-semibold text-white transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto">
+                        @if (IsSaving)
+                        {
+                            <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                            <span>Guardando…</span>
+                        }
+                        else
+                        {
+                            <span class="material-symbols-outlined text-[18px]">save</span>
+                            <span>@(Model.IsNew ? "Crear rol" : "Guardar cambios")</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter, EditorRequired]
+    public RoleFormModel Model { get; set; } = new();
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    [Parameter]
+    public EventCallback<RoleFormModel> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private async Task HandleValidSubmit()
+    {
+        if (OnSave.HasDelegate)
+        {
+            await OnSave.InvokeAsync(Model);
+        }
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!IsSaving)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (OnClose.HasDelegate)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+}

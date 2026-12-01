@@ -1,0 +1,105 @@
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Grupo de navegación con submenús (ej. "Configurar sistema").
+   - Sidebar expandido: acordeón con sus hijos indentados.
+   - Sidebar colapsado: muestra los hijos como íconos separados por un divisor. *@
+
+@if (IsCollapsed)
+{
+    <div class="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/70 space-y-1.5">
+        @foreach (var child in Item.Children)
+        {
+            <SidebarNavItem Href="@(child.Route ?? string.Empty)" Icon="@child.Icon" Label="@child.Title" IsCollapsed="true" />
+        }
+    </div>
+}
+else
+{
+    <div>
+        <button type="button"
+                @onclick="Toggle"
+                aria-expanded="@_isExpanded.ToString().ToLowerInvariant()"
+                class="@GetHeaderClass()">
+            <span class="flex items-center gap-3 min-w-0">
+                <span class="material-symbols-outlined text-[19px] text-slate-500 dark:text-slate-400">
+                    @Item.Icon
+                </span>
+                <span class="sidebar-text truncate text-slate-500 dark:text-slate-400">@Item.Title</span>
+            </span>
+            <span class="material-symbols-outlined text-[18px] text-slate-400 transition-transform duration-200 @(_isExpanded ? "rotate-180" : "")">
+                expand_more
+            </span>
+        </button>
+
+        @if (_isExpanded)
+        {
+            <div class="mt-1 ml-[1.15rem] pl-3 border-l border-slate-200 dark:border-slate-800 space-y-1">
+                @foreach (var child in Item.Children)
+                {
+                    <SidebarNavItem Href="@(child.Route ?? string.Empty)" Icon="@child.Icon" Label="@child.Title" IsCollapsed="false" />
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _isExpanded;
+
+    [Parameter, EditorRequired]
+    public MenuItem Item { get; set; } = default!;
+
+    [Parameter]
+    public bool IsCollapsed { get; set; }
+
+    private bool HasActiveChild => Item.Children.Any(child => IsActive(child.Route));
+
+    protected override void OnInitialized()
+    {
+        _isExpanded = HasActiveChild;
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (HasActiveChild)
+        {
+            _isExpanded = true;
+        }
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void Toggle() => _isExpanded = !_isExpanded;
+
+    private bool IsActive(string? route)
+    {
+        if (route is null)
+        {
+            return false;
+        }
+
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var cleanRoute = route.Trim('/');
+
+        return cleanRoute.Length == 0
+            ? relative.Length == 0
+            : relative.Equals(cleanRoute, StringComparison.OrdinalIgnoreCase)
+              || relative.StartsWith(cleanRoute + "/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string GetHeaderClass()
+    {
+        var tone = HasActiveChild
+            ? "text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800/50"
+            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50";
+
+        return $"w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-colors group cursor-pointer {tone}";
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= HandleLocationChanged;
+    }
+}

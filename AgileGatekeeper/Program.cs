@@ -2,6 +2,7 @@ using AgileGatekeeper.Components;
 using AgileGatekeeper.Models.Auth;
 using AgileGatekeeper.Services.Auth;
 using AgileGatekeeper.Services.Database;
+using AgileGatekeeper.Services.Security;
 using AgileGatekeeper.Services.Theme;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,10 @@ builder.Services.AddSingleton<IDbConnectionFactory, DbConnectionFactory>();
 builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IThemeService, ThemeService>();
+
+// Seguridad: menú dinámico por rol y administración de roles (configuración en BD)
+builder.Services.AddScoped<IMenuService, MenuService>();
+builder.Services.AddScoped<IRoleService, RoleService>();
 
 var app = builder.Build();
 

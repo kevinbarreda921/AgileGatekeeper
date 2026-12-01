@@ -1,0 +1,97 @@
+@inject IMenuService MenuService
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Autorización por ruta 100% dirigida por base de datos (security.menu + security.rol_menu).
+   No existe ningún rol codificado: si la ruta está registrada en el menú, el usuario
+   debe tenerla asignada a través de alguno de sus roles activos.
+   La evaluación ocurre en OnParametersSetAsync, ANTES de renderizar el contenido,
+   por lo que una página no autorizada nunca llega a inicializarse. *@
+
+@switch (_state)
+{
+    case GuardState.Allowed:
+        @ChildContent
+        break;
+
+    case GuardState.Denied:
+        <AccessDenied />
+        break;
+
+    default:
+        <div class="flex-1 flex items-center justify-center py-16">
+            <span class="inline-block w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+        </div>
+        break;
+}
+
+@code {
+    private enum GuardState { Checking, Allowed, Denied }
+
+    private GuardState _state = GuardState.Checking;
+    private string? _evaluatedPath;
+    private CancellationTokenSource? _cts;
+
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        MenuService.OnMenuChanged += HandleMenuChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var currentPath = Navigation.ToBaseRelativePath(Navigation.Uri);
+        if (currentPath == _evaluatedPath && _state != GuardState.Checking)
+        {
+            return;
+        }
+
+        _evaluatedPath = currentPath;
+        _state = GuardState.Checking;
+        await EvaluateAsync(currentPath);
+    }
+
+    private void HandleMenuChanged()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await EvaluateAsync(Navigation.ToBaseRelativePath(Navigation.Uri));
+            StateHasChanged();
+        });
+    }
+
+    private async Task EvaluateAsync(string relativePath)
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+
+        try
+        {
+            var canAccess = await MenuService.CanAccessRouteAsync(relativePath, token);
+            if (!token.IsCancellationRequested)
+            {
+                _state = canAccess ? GuardState.Allowed : GuardState.Denied;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Una navegación más reciente reemplazó esta evaluación
+        }
+        catch (Exception)
+        {
+            // Fail-closed: ante un error de infraestructura no se concede acceso
+            _state = GuardState.Denied;
+        }
+    }
+
+    public void Dispose()
+    {
+        MenuService.OnMenuChanged -= HandleMenuChanged;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

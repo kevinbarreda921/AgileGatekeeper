@@ -1,0 +1,23 @@
+@inject NavigationManager Navigation
+
+@* Pantalla de transición mostrada cuando no hay sesión activa en el circuito.
+   La redirección se hace en OnAfterRenderAsync para no interrumpir el prerender. *@
+<div class="flex h-screen w-screen items-center justify-center bg-[var(--canvas-bg)]">
+    <div class="flex flex-col items-center gap-3 text-center px-6">
+        <span class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+        <p class="text-[13px] font-medium text-slate-500 dark:text-slate-400">Verificando sesión…</p>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string LoginPath { get; set; } = "/login";
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            Navigation.NavigateTo(LoginPath);
+        }
+    }
+}

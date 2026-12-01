@@ -1,0 +1,499 @@
+@page "/configuracion/roles"
+@using AgileGatekeeper.Components.Pages.Configuracion.Components
+@inject IRoleService RoleService
+@inject NavigationManager Navigation
+
+<PageTitle>Roles y Usuarios - Agile Gatekeeper</PageTitle>
+
+<div class="w-full max-w-7xl mx-auto space-y-6">
+    <!-- Encabezado de página -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                <span class="material-symbols-outlined text-[15px]">admin_panel_settings</span>
+                <span>Configurar sistema</span>
+            </div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Roles y asignación de usuarios
+            </h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Crea y administra los roles del sistema y define qué roles tiene asignado cada usuario.
+            </p>
+        </div>
+
+        <button type="button"
+                @onclick="OpenCreateRoleModal"
+                class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0">
+            <span class="material-symbols-outlined text-[18px]">add</span>
+            <span>Nuevo rol</span>
+        </button>
+    </div>
+
+    <!-- Métricas resumen -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">shield_person</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Roles totales</p>
+                <p class="font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">@_roles.Count</p>
+            </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">verified_user</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Roles activos</p>
+                <p class="font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">@_roles.Count(r => r.IsActive)</p>
+            </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">group</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Usuarios registrados</p>
+                <p class="font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">@_users.Count</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertas -->
+    @if (!string.IsNullOrWhiteSpace(_successBanner))
+    {
+        <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 text-[13px] font-medium flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                <span>@_successBanner</span>
+            </div>
+            <button type="button" @onclick="() => _successBanner = null" class="text-emerald-600/70 hover:text-emerald-700 cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_errorBanner))
+    {
+        <div class="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-[13px] font-medium flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">error</span>
+                <span>@_errorBanner</span>
+            </div>
+            <button type="button" @onclick="() => _errorBanner = null" class="text-red-500/70 hover:text-red-600 cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+        </div>
+    }
+
+    <!-- Contenedor principal con pestañas -->
+    <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle overflow-hidden">
+        <!-- Barra de pestañas y buscador -->
+        <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="inline-flex p-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 w-full sm:w-auto">
+                <button type="button"
+                        @onclick="() => _activeTab = ActiveTab.Roles"
+                        class="flex-1 sm:flex-none px-4 h-9 rounded-lg text-[13px] font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer @(_activeTab == ActiveTab.Roles
+                            ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white")">
+                    <span class="material-symbols-outlined text-[17px]">shield_person</span>
+                    <span>Roles</span>
+                </button>
+                <button type="button"
+                        @onclick="() => _activeTab = ActiveTab.Users"
+                        class="flex-1 sm:flex-none px-4 h-9 rounded-lg text-[13px] font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer @(_activeTab == ActiveTab.Users
+                            ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white")">
+                    <span class="material-symbols-outlined text-[17px]">manage_accounts</span>
+                    <span>Asignar a usuarios</span>
+                </button>
+            </div>
+
+            <div class="relative w-full sm:w-72">
+                <span class="material-symbols-outlined text-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                <input type="text"
+                       @bind="_searchTerm"
+                       @bind:event="oninput"
+                       placeholder="@(_activeTab == ActiveTab.Roles ? "Buscar rol por código o nombre…" : "Buscar usuario por nombre o correo…")"
+                       class="w-full h-10 pl-9 pr-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[13px] text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all" />
+            </div>
+        </div>
+
+        @if (_isLoading)
+        {
+            <div class="p-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <span class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                <span class="text-xs font-medium">Cargando configuración…</span>
+            </div>
+        }
+        else if (_activeTab == ActiveTab.Roles)
+        {
+            <!-- Tabla de Roles -->
+            <div class="overflow-x-auto w-full">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+                            <th class="px-4 sm:px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Rol</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hidden md:table-cell">Descripción</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-center">Usuarios</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-center hidden sm:table-cell">Menús</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Estado</th>
+                            <th class="px-4 sm:px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-[13px]">
+                        @if (!FilteredRoles.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="px-5 py-10 text-center text-slate-400 dark:text-slate-500">
+                                    No se encontraron roles con el criterio de búsqueda.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var role in FilteredRoles)
+                            {
+                                <tr @key="role.Id" class="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+                                    <td class="px-4 sm:px-5 py-3.5">
+                                        <div class="font-semibold text-slate-900 dark:text-white">@role.Name</div>
+                                        <div class="font-mono text-[11px] text-slate-400 dark:text-slate-500">@role.Code</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-slate-500 dark:text-slate-400 max-w-xs truncate hidden md:table-cell">
+                                        @(string.IsNullOrWhiteSpace(role.Description) ? "—" : role.Description)
+                                    </td>
+                                    <td class="px-4 py-3.5 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-300">
+                                        @role.UserCount
+                                    </td>
+                                    <td class="px-4 py-3.5 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-300 hidden sm:table-cell">
+                                        @role.MenuCount
+                                    </td>
+                                    <td class="px-4 py-3.5">
+                                        @if (role.IsActive)
+                                        {
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                Activo
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                                Inactivo
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="px-4 sm:px-5 py-3.5 text-right">
+                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                            <button type="button"
+                                                    @onclick="() => OpenEditRoleModal(role)"
+                                                    title="Editar rol"
+                                                    class="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer">
+                                                <span class="material-symbols-outlined text-[15px]">edit</span>
+                                                <span class="hidden sm:inline">Editar</span>
+                                            </button>
+                                            <button type="button"
+                                                    @onclick="() => NavigateToRoleMenu(role.Id)"
+                                                    title="Configurar menú de este rol"
+                                                    class="h-8 px-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer">
+                                                <span class="material-symbols-outlined text-[15px]">account_tree</span>
+                                                <span class="hidden sm:inline">Menú</span>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <!-- Tabla de Asignación de Roles a Usuarios -->
+            <div class="overflow-x-auto w-full">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+                            <th class="px-4 sm:px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Usuario</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Roles asignados</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hidden sm:table-cell">Estado</th>
+                            <th class="px-4 sm:px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-[13px]">
+                        @if (!FilteredUsers.Any())
+                        {
+                            <tr>
+                                <td colspan="4" class="px-5 py-10 text-center text-slate-400 dark:text-slate-500">
+                                    No se encontraron usuarios con el criterio de búsqueda.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var user in FilteredUsers)
+                            {
+                                <tr @key="user.UserId" class="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+                                    <td class="px-4 sm:px-5 py-3.5">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-9 h-9 rounded-full bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 font-display font-bold text-xs flex items-center justify-center shrink-0">
+                                                @user.Initials
+                                            </div>
+                                            <div class="min-w-0">
+                                                <div class="font-semibold text-slate-900 dark:text-white truncate">@user.FullName</div>
+                                                <div class="text-xs text-slate-400 dark:text-slate-500 truncate">@user.Email</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3.5">
+                                        @if (string.IsNullOrWhiteSpace(user.Roles))
+                                        {
+                                            <span class="text-xs italic text-slate-400 dark:text-slate-500">Sin rol asignado</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="flex flex-wrap gap-1.5">
+                                                @foreach (var roleName in user.Roles.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                                                {
+                                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
+                                                        @roleName
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td class="px-4 py-3.5 hidden sm:table-cell">
+                                        @if (user.IsActive)
+                                        {
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                Activo
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                                Inactivo
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="px-4 sm:px-5 py-3.5 text-right">
+                                        <button type="button"
+                                                @onclick="() => OpenUserRolesModalAsync(user)"
+                                                class="h-8 px-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                                            <span class="material-symbols-outlined text-[15px]">admin_panel_settings</span>
+                                            <span>Asignar roles</span>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Crear / Editar Rol -->
+<RoleFormModal IsVisible="_showRoleModal"
+               Model="_roleForm"
+               IsSaving="_isSavingRole"
+               ErrorMessage="@_roleModalError"
+               OnSave="HandleSaveRoleAsync"
+               OnClose="CloseRoleModal" />
+
+<!-- Modal Asignar Roles a Usuario -->
+<UserRolesModal IsVisible="_showUserRolesModal"
+                User="_selectedUser"
+                AvailableRoles="_roles"
+                SelectedRoleIds="_selectedUserRoleIds"
+                IsLoading="_isLoadingUserRoles"
+                IsSaving="_isSavingUserRoles"
+                ErrorMessage="@_userRolesModalError"
+                OnSave="HandleSaveUserRolesAsync"
+                OnClose="CloseUserRolesModal" />
+
+@code {
+    private enum ActiveTab { Roles, Users }
+
+    private ActiveTab _activeTab = ActiveTab.Roles;
+    private bool _isLoading = true;
+    private string _searchTerm = string.Empty;
+    private string? _successBanner;
+    private string? _errorBanner;
+
+    private IReadOnlyList<RoleItem> _roles = Array.Empty<RoleItem>();
+    private IReadOnlyList<UserRoleSummary> _users = Array.Empty<UserRoleSummary>();
+
+    // Estado Modal Rol
+    private bool _showRoleModal;
+    private bool _isSavingRole;
+    private string? _roleModalError;
+    private RoleFormModel _roleForm = new();
+
+    // Estado Modal Usuario-Rol
+    private bool _showUserRolesModal;
+    private bool _isLoadingUserRoles;
+    private bool _isSavingUserRoles;
+    private string? _userRolesModalError;
+    private UserRoleSummary? _selectedUser;
+    private HashSet<int> _selectedUserRoleIds = new();
+
+    private IEnumerable<RoleItem> FilteredRoles =>
+        string.IsNullOrWhiteSpace(_searchTerm)
+            ? _roles
+            : _roles.Where(r =>
+                r.Name.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                r.Code.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                (r.Description?.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ?? false));
+
+    private IEnumerable<UserRoleSummary> FilteredUsers =>
+        string.IsNullOrWhiteSpace(_searchTerm)
+            ? _users
+            : _users.Where(u =>
+                u.FullName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                u.Email.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                u.Roles.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        _errorBanner = null;
+        try
+        {
+            var rolesTask = RoleService.GetRolesAsync();
+            var usersTask = RoleService.GetUsersWithRolesAsync();
+            await Task.WhenAll(rolesTask, usersTask);
+
+            _roles = rolesTask.Result;
+            _users = usersTask.Result;
+        }
+        catch (Exception)
+        {
+            _errorBanner = "No se pudo cargar la información de roles y usuarios desde la base de datos.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OpenCreateRoleModal()
+    {
+        _roleForm = new RoleFormModel { IsActive = true };
+        _roleModalError = null;
+        _showRoleModal = true;
+    }
+
+    private void OpenEditRoleModal(RoleItem role)
+    {
+        _roleForm = RoleFormModel.FromRole(role);
+        _roleModalError = null;
+        _showRoleModal = true;
+    }
+
+    private void CloseRoleModal()
+    {
+        _showRoleModal = false;
+        _roleModalError = null;
+    }
+
+    private async Task HandleSaveRoleAsync(RoleFormModel model)
+    {
+        _isSavingRole = true;
+        _roleModalError = null;
+        _successBanner = null;
+
+        var isNew = model.IsNew;
+        var result = await RoleService.SaveRoleAsync(model);
+        _isSavingRole = false;
+
+        if (!result.Succeeded)
+        {
+            _roleModalError = result.ErrorMessage;
+            return;
+        }
+
+        _showRoleModal = false;
+        _successBanner = isNew
+            ? $"Rol \"{model.Name}\" creado correctamente. Ahora puedes configurarle su menú."
+            : $"Rol \"{model.Name}\" actualizado correctamente.";
+
+        await LoadDataAsync();
+    }
+
+    private async Task OpenUserRolesModalAsync(UserRoleSummary user)
+    {
+        _selectedUser = user;
+        _userRolesModalError = null;
+        _selectedUserRoleIds = new HashSet<int>();
+        _showUserRolesModal = true;
+        _isLoadingUserRoles = true;
+
+        try
+        {
+            var currentIds = await RoleService.GetRoleIdsByUserAsync(user.UserId);
+            _selectedUserRoleIds = currentIds.ToHashSet();
+        }
+        catch (Exception)
+        {
+            _userRolesModalError = "No se pudieron obtener los roles actuales del usuario.";
+        }
+        finally
+        {
+            _isLoadingUserRoles = false;
+        }
+    }
+
+    private void CloseUserRolesModal()
+    {
+        _showUserRolesModal = false;
+        _selectedUser = null;
+        _userRolesModalError = null;
+    }
+
+    private async Task HandleSaveUserRolesAsync(IReadOnlyCollection<int> roleIds)
+    {
+        if (_selectedUser is null)
+        {
+            return;
+        }
+
+        _isSavingUserRoles = true;
+        _userRolesModalError = null;
+        _successBanner = null;
+
+        var result = await RoleService.SaveUserRolesAsync(_selectedUser.UserId, roleIds);
+        _isSavingUserRoles = false;
+
+        if (!result.Succeeded)
+        {
+            _userRolesModalError = result.ErrorMessage;
+            return;
+        }
+
+        var userName = _selectedUser.FullName;
+        _showUserRolesModal = false;
+        _selectedUser = null;
+        _successBanner = $"Roles de \"{userName}\" actualizados correctamente.";
+
+        await LoadDataAsync();
+    }
+
+    private void NavigateToRoleMenu(int roleId)
+    {
+        Navigation.NavigateTo($"/configuracion/menu-rol?rolId={roleId}");
+    }
+}
