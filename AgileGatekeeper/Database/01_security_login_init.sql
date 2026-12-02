@@ -33,8 +33,24 @@ GO
 
 -- ------------------------------------------------------------------------------
 -- 2. Limpieza de tablas existentes para recreación limpia
--- (incluye tablas dependientes del script 02 para permitir re-ejecución)
+-- (incluye tablas dependientes de scripts 02 y 03 para permitir re-ejecución)
 -- ------------------------------------------------------------------------------
+IF OBJECT_ID(N'notification.notificacion', N'U') IS NOT NULL
+    DROP TABLE notification.notificacion;
+GO
+
+IF OBJECT_ID(N'backlog.requerimiento_detalle', N'U') IS NOT NULL
+    DROP TABLE backlog.requerimiento_detalle;
+GO
+
+IF OBJECT_ID(N'backlog.requerimiento', N'U') IS NOT NULL
+    DROP TABLE backlog.requerimiento;
+GO
+
+IF OBJECT_ID(N'backlog.estado_requerimiento', N'U') IS NOT NULL
+    DROP TABLE backlog.estado_requerimiento;
+GO
+
 IF OBJECT_ID(N'security.rol_menu', N'U') IS NOT NULL
     DROP TABLE security.rol_menu;
 GO
@@ -203,8 +219,14 @@ BEGIN
             u.vc_tenant_id,
             u.vc_ubicacion,
             u.vc_avatar_url,
-            ISNULL(r.vc_codigo, 'admin') AS vc_rol_codigo,
-            ISNULL(r.vc_nombre, 'Administrador') AS vc_rol_nombre,
+            ISNULL(r.vc_codigo, 'usuario') AS vc_rol_codigo,
+            ISNULL(r.vc_nombre, 'Usuario') AS vc_rol_nombre,
+            ISNULL((
+                SELECT STRING_AGG(r2.vc_codigo, ',')
+                FROM security.usuario_rol ur2
+                INNER JOIN security.rol r2 ON r2.in_rol_id = ur2.in_rol_id AND r2.bo_flag_activo = 1
+                WHERE ur2.in_usuario_id = u.in_usuario_id AND ur2.bo_flag_activo = 1
+            ), '') AS vc_roles_codigos,
             u.bo_flag_activo,
             u.bo_flag_entra_id,
             u.dt_fecha_registro,
@@ -266,8 +288,14 @@ BEGIN
             u.vc_tenant_id,
             u.vc_ubicacion,
             u.vc_avatar_url,
-            ISNULL(r.vc_codigo, 'admin') AS vc_rol_codigo,
-            ISNULL(r.vc_nombre, 'Administrador') AS vc_rol_nombre,
+            ISNULL(r.vc_codigo, 'usuario') AS vc_rol_codigo,
+            ISNULL(r.vc_nombre, 'Usuario') AS vc_rol_nombre,
+            ISNULL((
+                SELECT STRING_AGG(r2.vc_codigo, ',')
+                FROM security.usuario_rol ur2
+                INNER JOIN security.rol r2 ON r2.in_rol_id = ur2.in_rol_id AND r2.bo_flag_activo = 1
+                WHERE ur2.in_usuario_id = u.in_usuario_id AND ur2.bo_flag_activo = 1
+            ), '') AS vc_roles_codigos,
             u.bo_flag_activo,
             u.bo_flag_entra_id,
             u.dt_fecha_registro,

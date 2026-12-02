@@ -1,0 +1,276 @@
+@if (IsVisible)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+         @onclick="HandleBackdropClick">
+        <div class="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-modal overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            @if (IsLoading || Detail is null)
+            {
+                <div class="p-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                    <span class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                    <span class="text-xs font-medium">Cargando detalle del requerimiento…</span>
+                </div>
+            }
+            else
+            {
+                var h = Detail.Header;
+                var slaState = h.GetSlaState();
+
+                <!-- Header -->
+                <div class="flex items-start justify-between gap-4 p-5 sm:p-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div class="min-w-0 space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
+                                @h.CorrelativeCode
+                            </span>
+                            <RequirementStatusBadge Label="@h.StatusName" Color="@h.StatusColor" />
+                            <RequirementStatusBadge Label="@h.GetSlaStatusLabel()" Color="@GetSlaColor(slaState)" />
+                        </div>
+                        <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                            @h.Title
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Solicitado por <span class="font-medium text-slate-700 dark:text-slate-300">@h.RequesterName</span> (@h.RequesterEmail)
+                            · Enviado el @h.SentAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </p>
+                    </div>
+
+                    <button type="button"
+                            @onclick="CloseAsync"
+                            disabled="@IsSaving"
+                            class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0">
+                        <span class="material-symbols-outlined text-[19px]">close</span>
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <div class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+                    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                    {
+                        <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2">
+                            <span class="material-symbols-outlined text-[16px] shrink-0 mt-0.5">error</span>
+                            <span>@ErrorMessage</span>
+                        </div>
+                    }
+
+                    <!-- Bloque informativo de SLA y Estado -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl border @GetSlaPanelClass(slaState)">
+                        <div>
+                            <p class="text-[10.5px] font-semibold uppercase tracking-wider opacity-75">Inicio SLA (Envío)</p>
+                            <p class="text-xs font-semibold tabular-nums mt-0.5">@h.SentAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                        </div>
+                        <div>
+                            <p class="text-[10.5px] font-semibold uppercase tracking-wider opacity-75">Límite SLA (9h hábiles)</p>
+                            <p class="text-xs font-semibold tabular-nums mt-0.5">@h.SlaDeadlineUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                        </div>
+                        <div>
+                            <p class="text-[10.5px] font-semibold uppercase tracking-wider opacity-75">Estado de Triaje</p>
+                            <p class="text-xs font-semibold tabular-nums mt-0.5">
+                                @(h.IsClosed ? $"Detenido el {h.SlaClosedAtUtc!.Value.ToLocalTime():dd/MM HH:mm}" : h.GetSlaStatusLabel())
+                            </p>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(h.StatusDescription))
+                    {
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                            <span class="font-semibold text-slate-800 dark:text-slate-100">@h.StatusName:</span> @h.StatusDescription
+                        </div>
+                    }
+
+                    <!-- Lista de Detalles del Requerimiento -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Detalles técnicos del requerimiento (@Detail.Details.Count)
+                        </h3>
+
+                        <div class="space-y-2.5">
+                            @foreach (var item in Detail.Details)
+                            {
+                                <div @key="item.Id" class="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="flex items-start gap-3 min-w-0">
+                                        <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                                            @item.Order
+                                        </span>
+                                        <p class="text-[13.5px] text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
+                                            @item.Description
+                                        </p>
+                                    </div>
+
+                                    <div class="shrink-0 flex items-center gap-2 self-end sm:self-center">
+                                        @if (CanEvaluate && !h.IsClosed)
+                                        {
+                                            <select value="@item.StatusId"
+                                                    disabled="@IsSaving"
+                                                    @onchange="(e) => HandleDetailStatusChanged(item, e)"
+                                                    class="h-8 pl-2.5 pr-7 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-600">
+                                                @foreach (var st in Statuses)
+                                                {
+                                                    <option value="@st.Id">@st.Name</option>
+                                                }
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            <RequirementStatusBadge Label="@item.StatusName" Color="@item.StatusColor" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Observación PO -->
+                    @if (CanEvaluate && !h.IsClosed)
+                    {
+                        <div>
+                            <label for="po-observation" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                                Comentario / Sustento del Product Owner (opcional)
+                            </label>
+                            <textarea id="po-observation"
+                                      @bind="_observation"
+                                      rows="2"
+                                      placeholder="Indica criterios de validación o motivo de rechazo…"
+                                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-none"></textarea>
+                        </div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(h.PoObservation))
+                    {
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Observación del Product Owner</p>
+                            <p class="text-[13px] text-slate-700 dark:text-slate-300">@h.PoObservation</p>
+                        </div>
+                    }
+                </div>
+
+                <!-- Footer con acciones PO o solo Cerrar -->
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 p-5 sm:p-6 pt-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+                    <button type="button"
+                            @onclick="CloseAsync"
+                            disabled="@IsSaving"
+                            class="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer w-full sm:w-auto">
+                        Cerrar
+                    </button>
+
+                    @if (CanEvaluate && !h.IsClosed)
+                    {
+                        <div class="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
+                            <button type="button"
+                                    @onclick="() => ResolveAsync(false)"
+                                    disabled="@IsSaving"
+                                    class="h-10 px-4 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-[13px] font-semibold text-white transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto">
+                                <span class="material-symbols-outlined text-[18px]">cancel</span>
+                                <span>RECHAZAR REQUERIMIENTO</span>
+                            </button>
+
+                            <button type="button"
+                                    @onclick="() => ResolveAsync(true)"
+                                    disabled="@IsSaving"
+                                    class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-[13px] font-semibold text-white transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto">
+                                <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                                <span>APROBAR REQUERIMIENTO</span>
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private string _observation = string.Empty;
+    private int? _loadedRequirementId;
+
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public bool CanEvaluate { get; set; }
+
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    [Parameter]
+    public RequirementFullDetail? Detail { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<RequirementStatusItem> Statuses { get; set; } = Array.Empty<RequirementStatusItem>();
+
+    [Parameter]
+    public EventCallback<(bool Approve, string? Observation)> OnResolve { get; set; }
+
+    [Parameter]
+    public EventCallback<(int DetailId, int StatusId)> OnDetailStatusChange { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Detail is not null && _loadedRequirementId != Detail.Header.Id)
+        {
+            _loadedRequirementId = Detail.Header.Id;
+            _observation = Detail.Header.PoObservation ?? string.Empty;
+        }
+        else if (Detail is null)
+        {
+            _loadedRequirementId = null;
+        }
+    }
+
+    private async Task HandleDetailStatusChanged(RequirementDetailItem item, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var statusId) && OnDetailStatusChange.HasDelegate)
+        {
+            await OnDetailStatusChange.InvokeAsync((item.Id, statusId));
+        }
+    }
+
+    private async Task ResolveAsync(bool approve)
+    {
+        if (OnResolve.HasDelegate)
+        {
+            await OnResolve.InvokeAsync((approve, _observation));
+        }
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!IsSaving)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (OnClose.HasDelegate)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+
+    private static string GetSlaColor(SlaVisualState state) => state switch
+    {
+        SlaVisualState.Breached => "red",
+        SlaVisualState.Warning => "amber",
+        SlaVisualState.Stopped => "emerald",
+        _ => "blue"
+    };
+
+    private static string GetSlaPanelClass(SlaVisualState state) => state switch
+    {
+        SlaVisualState.Breached => "bg-red-50/80 dark:bg-red-950/30 border-red-200 dark:border-red-900/60 text-red-700 dark:text-red-300",
+        SlaVisualState.Warning => "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300",
+        SlaVisualState.Stopped => "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300",
+        _ => "bg-slate-50 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+    };
+}

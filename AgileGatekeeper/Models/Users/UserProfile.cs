@@ -7,7 +7,11 @@ public class UserProfile
     public string Email { get; set; } = "admin@agile.com";
     public string Role { get; set; } = "Administrador";
     public string RoleCode { get; set; } = "admin";
+    public HashSet<string> RoleCodes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string? TenantId { get; set; } = "common";
+
+    public bool HasRole(string roleCode) =>
+        RoleCodes.Contains(roleCode) || RoleCode.Equals(roleCode, StringComparison.OrdinalIgnoreCase);
     public string Location { get; set; } = "Sede Central";
     public string AvatarUrl { get; set; } = "/images/avatar.jpg";
     public string? CreatedBy { get; set; }

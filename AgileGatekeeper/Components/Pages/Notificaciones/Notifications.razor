@@ -1,8 +1,131 @@
 @page "/notifications"
+@inject INotificationService NotificationService
 
-<PageTitle>Notifications - Agile Gatekeeper</PageTitle>
+<PageTitle>Notificaciones - Agile Gatekeeper</PageTitle>
 
-<WorkspacePlaceholder Title="Centro de Notificaciones"
-                      Description="Panel preparado para mostrar eventos en tiempo real, avisos de seguridad y actividad."
-                      Icon="notifications"
-                      StatusText="Módulo listo para desarrollo" />
+<div class="w-full max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                <span class="material-symbols-outlined text-[15px]">notifications</span>
+                <span>Alertas y SLA</span>
+            </div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Centro de notificaciones
+            </h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Recordatorios de vencimiento de SLA (1h previa), infracciones al tiempo de ciclo y cambios de estado.
+            </p>
+        </div>
+
+        @if (_notifications.Any(n => !n.IsRead))
+        {
+            <button type="button"
+                    @onclick="MarkAllAsReadAsync"
+                    class="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-[13px] font-semibold text-slate-700 dark:text-slate-200 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0">
+                <span class="material-symbols-outlined text-[18px]">done_all</span>
+                <span>Marcar todo como leído</span>
+            </button>
+        }
+    </div>
+
+    <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle overflow-hidden">
+        @if (_isLoading)
+        {
+            <div class="p-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <span class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                <span class="text-xs font-medium">Cargando notificaciones…</span>
+            </div>
+        }
+        else if (_notifications.Count == 0)
+        {
+            <div class="p-12 text-center text-slate-400 dark:text-slate-500">
+                <span class="material-symbols-outlined text-3xl mb-2">notifications_off</span>
+                <p class="text-sm font-medium">No tienes notificaciones registradas.</p>
+            </div>
+        }
+        else
+        {
+            <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                @foreach (var n in _notifications)
+                {
+                    <div @key="n.Id" class="p-4 sm:p-5 flex items-start justify-between gap-4 @(!n.IsRead ? "bg-blue-50/30 dark:bg-blue-950/15" : "")">
+                        <div class="flex items-start gap-3.5 min-w-0">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 @GetIconContainerClass(n.Type)">
+                                <span class="material-symbols-outlined text-[20px]">@GetIconName(n.Type)</span>
+                            </div>
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-sm font-semibold text-slate-900 dark:text-white">@n.Title</p>
+                                    @if (!n.IsRead)
+                                    {
+                                        <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+                                    }
+                                </div>
+                                <p class="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">@n.Message</p>
+                                <p class="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+                                    @n.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                </p>
+                            </div>
+                        </div>
+
+                        @if (!n.IsRead)
+                        {
+                            <button type="button"
+                                    @onclick="() => MarkOneAsReadAsync(n)"
+                                    title="Marcar como leída"
+                                    class="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 cursor-pointer">
+                                Leída
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private bool _isLoading = true;
+    private IReadOnlyList<UserNotificationItem> _notifications = Array.Empty<UserNotificationItem>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _notifications = await NotificationService.GetCurrentUserNotificationsAsync();
+        _isLoading = false;
+    }
+
+    private async Task MarkOneAsReadAsync(UserNotificationItem item)
+    {
+        await NotificationService.MarkAsReadAsync(item.Id);
+        await LoadAsync();
+    }
+
+    private async Task MarkAllAsReadAsync()
+    {
+        await NotificationService.MarkAsReadAsync();
+        await LoadAsync();
+    }
+
+    private static string GetIconName(string type) => type switch
+    {
+        "SLA_INFRACCION" => "warning",
+        "SLA_ADVERTENCIA" => "schedule",
+        "SOLICITUD_RESUELTA" => "task_alt",
+        _ => "assignment"
+    };
+
+    private static string GetIconContainerClass(string type) => type switch
+    {
+        "SLA_INFRACCION" => "bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400",
+        "SLA_ADVERTENCIA" => "bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400",
+        "SOLICITUD_RESUELTA" => "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400",
+        _ => "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+    };
+}

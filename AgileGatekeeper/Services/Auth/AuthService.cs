@@ -68,8 +68,12 @@ public class AuthService : IAuthService
             int userId = (int)userRecord.in_usuario_id;
             string userEmail = (string)userRecord.vc_correo;
             string fullName = $"{userRecord.vc_nombre} {userRecord.vc_apellido}".Trim();
-            string roleName = (string)(userRecord.vc_rol_nombre ?? "Administrador");
-            string roleCode = (string)(userRecord.vc_rol_codigo ?? "admin");
+            string roleName = (string)(userRecord.vc_rol_nombre ?? "Usuario");
+            string roleCode = (string)(userRecord.vc_rol_codigo ?? "usuario");
+            string rolesCsv = (string)(userRecord.vc_roles_codigos ?? roleCode);
+            var roleCodes = rolesCsv
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             string? tenantId = (string?)userRecord.vc_tenant_id;
 
             var token = _jwtTokenService.GenerateToken(userId, userEmail, fullName, roleCode, tenantId);
@@ -81,6 +85,7 @@ public class AuthService : IAuthService
                 Email = userEmail,
                 Role = roleName,
                 RoleCode = roleCode,
+                RoleCodes = roleCodes,
                 TenantId = tenantId,
                 Location = userRecord.vc_ubicacion ?? "Sede Central",
                 AvatarUrl = userRecord.vc_avatar_url ?? "/images/avatar.jpg",
@@ -144,8 +149,12 @@ public class AuthService : IAuthService
             int userId = (int)userRecord.in_usuario_id;
             string userEmail = (string)userRecord.vc_correo;
             string fullName = $"{userRecord.vc_nombre} {userRecord.vc_apellido}".Trim();
-            string roleName = (string)(userRecord.vc_rol_nombre ?? "Administrador");
-            string roleCode = (string)(userRecord.vc_rol_codigo ?? "admin");
+            string roleName = (string)(userRecord.vc_rol_nombre ?? "Usuario");
+            string roleCode = (string)(userRecord.vc_rol_codigo ?? "usuario");
+            string rolesCsv = (string)(userRecord.vc_roles_codigos ?? roleCode);
+            var roleCodes = rolesCsv
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             string? tenantId = (string?)userRecord.vc_tenant_id;
 
             var token = _jwtTokenService.GenerateToken(userId, userEmail, fullName, roleCode, tenantId);
@@ -157,6 +166,7 @@ public class AuthService : IAuthService
                 Email = userEmail,
                 Role = roleName,
                 RoleCode = roleCode,
+                RoleCodes = roleCodes,
                 TenantId = tenantId,
                 Location = userRecord.vc_ubicacion ?? "Sede Central",
                 AvatarUrl = userRecord.vc_avatar_url ?? "/images/avatar.jpg",

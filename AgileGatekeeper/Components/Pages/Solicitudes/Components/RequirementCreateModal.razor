@@ -1,0 +1,191 @@
+@if (IsVisible)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+         @onclick="HandleBackdropClick">
+        <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-modal overflow-hidden"
+             @onclick:stopPropagation="true">
+
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-4 p-5 sm:p-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+                        <span class="material-symbols-outlined text-[20px]">post_add</span>
+                    </div>
+                    <div>
+                        <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                            Registrar nueva solicitud
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Al enviar la solicitud se generará el correlativo e iniciará el SLA de triaje (9 horas hábiles).
+                        </p>
+                    </div>
+                </div>
+                <button type="button"
+                        @onclick="CloseAsync"
+                        disabled="@IsSaving"
+                        class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors cursor-pointer">
+                    <span class="material-symbols-outlined text-[19px]">close</span>
+                </button>
+            </div>
+
+            <EditForm Model="Model" OnValidSubmit="HandleValidSubmit" class="flex-1 flex flex-col overflow-hidden">
+                <DataAnnotationsValidator />
+
+                <!-- Body -->
+                <div class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+                    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                    {
+                        <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium flex items-start gap-2">
+                            <span class="material-symbols-outlined text-[16px] shrink-0 mt-0.5">error</span>
+                            <span>@ErrorMessage</span>
+                        </div>
+                    }
+
+                    <!-- Título del requerimiento -->
+                    <div>
+                        <label for="req-title" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                            Título del requerimiento *
+                        </label>
+                        <InputText id="req-title"
+                                   @bind-Value="Model.Title"
+                                   placeholder="Ej. Automatización de reportes de facturación mensual"
+                                   class="w-full h-11 px-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all" />
+                        <ValidationMessage For="@(() => Model.Title)" class="text-xs text-red-500 mt-1" />
+                    </div>
+
+                    <!-- Detalles dinámicos del requerimiento -->
+                    <div class="space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    Detalles del requerimiento (@Model.Details.Count)
+                                </p>
+                                <p class="text-[11.5px] text-slate-400 dark:text-slate-500">
+                                    Agrega cada alcance, necesidad o funcionalidad esperada mediante cuadros de texto.
+                                </p>
+                            </div>
+
+                            <button type="button"
+                                    @onclick="AddDetailRow"
+                                    disabled="@IsSaving"
+                                    class="h-9 px-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto shrink-0">
+                                <span class="material-symbols-outlined text-[17px]">add</span>
+                                <span>Agregar requerimiento</span>
+                            </button>
+                        </div>
+
+                        <div class="space-y-3">
+                            @for (var i = 0; i < Model.Details.Count; i++)
+                            {
+                                var index = i;
+                                var item = Model.Details[index];
+                                <div @key="item.Key" class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3 space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 tabular-nums">
+                                            Requerimiento #@(index + 1)
+                                        </span>
+                                        @if (Model.Details.Count > 1)
+                                        {
+                                            <button type="button"
+                                                    @onclick="() => RemoveDetailRow(index)"
+                                                    disabled="@IsSaving"
+                                                    class="text-xs text-slate-400 hover:text-red-500 inline-flex items-center gap-1 transition-colors cursor-pointer">
+                                                <span class="material-symbols-outlined text-[15px]">delete</span>
+                                                <span>Quitar</span>
+                                            </button>
+                                        }
+                                    </div>
+                                    <InputTextArea @bind-Value="item.Description"
+                                                   rows="2"
+                                                   placeholder="Describe este punto del requerimiento o criterio funcional…"
+                                                   class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all resize-y" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 p-5 sm:p-6 pt-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+                    <button type="button"
+                            @onclick="CloseAsync"
+                            disabled="@IsSaving"
+                            class="h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[13px] font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer w-full sm:w-auto">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            disabled="@IsSaving"
+                            class="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-[13px] font-semibold text-white transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto">
+                        @if (IsSaving)
+                        {
+                            <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                            <span>Enviando…</span>
+                        }
+                        else
+                        {
+                            <span class="material-symbols-outlined text-[18px]">send</span>
+                            <span>ENVIAR SOLICITUD</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsVisible { get; set; }
+
+    [Parameter, EditorRequired]
+    public CreateRequirementModel Model { get; set; } = new();
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public string? ErrorMessage { get; set; }
+
+    [Parameter]
+    public EventCallback<CreateRequirementModel> OnSubmit { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private void AddDetailRow()
+    {
+        Model.Details.Add(new RequirementDraftItem());
+    }
+
+    private void RemoveDetailRow(int index)
+    {
+        if (Model.Details.Count > 1 && index >= 0 && index < Model.Details.Count)
+        {
+            Model.Details.RemoveAt(index);
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (OnSubmit.HasDelegate)
+        {
+            await OnSubmit.InvokeAsync(Model);
+        }
+    }
+
+    private async Task HandleBackdropClick()
+    {
+        if (!IsSaving)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        if (OnClose.HasDelegate)
+        {
+            await OnClose.InvokeAsync();
+        }
+    }
+}

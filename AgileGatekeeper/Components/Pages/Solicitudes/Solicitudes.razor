@@ -1,0 +1,468 @@
+@page "/solicitudes"
+@using AgileGatekeeper.Components.Pages.Solicitudes.Components
+@inject IRequirementService RequirementService
+@inject IAuthService AuthService
+@implements IDisposable
+
+<PageTitle>Solicitudes - Agile Gatekeeper</PageTitle>
+
+<div class="w-full max-w-7xl mx-auto space-y-6">
+    <!-- Encabezado de página -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-1">
+                <span class="material-symbols-outlined text-[15px]">assignment</span>
+                <span>@(IsProductOwner ? "Triaje y Evaluación de Product Owner" : "Gestión de Requerimientos")</span>
+            </div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Solicitudes de requerimientos
+            </h1>
+            <p class="text-[13px] text-slate-500 dark:text-slate-400 mt-0.5">
+                @(IsProductOwner
+                    ? "Revisa, analiza y aprueba o rechaza requerimientos dentro del SLA de triaje de 9 horas hábiles."
+                    : "Registra nuevas solicitudes con su detalle técnico y realiza el seguimiento de su estado.")
+            </p>
+        </div>
+
+        @if (CanCreate)
+        {
+            <button type="button"
+                    @onclick="OpenCreateModal"
+                    class="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-semibold shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto shrink-0">
+                <span class="material-symbols-outlined text-[18px]">add</span>
+                <span>Registrar nueva solicitud</span>
+            </button>
+        }
+    </div>
+
+    <!-- KPIs de Solicitudes y Alertas SLA -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">inbox</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Total solicitudes</p>
+                <p class="font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">@_items.Count</p>
+            </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">hourglass_top</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">En triaje / SLA por vencer</p>
+                <p class="font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                    @_items.Count(x => !x.IsClosed && x.GetSlaState() == SlaVisualState.Warning)
+                </p>
+            </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border @(_breachedCount > 0 ? "border-red-300 dark:border-red-900/70" : "border-slate-200/80 dark:border-slate-800") shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">notification_important</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Infracción SLA (&gt;9h)</p>
+                <p class="font-display text-2xl font-bold @(_breachedCount > 0 ? "text-red-600 dark:text-red-400" : "text-slate-900 dark:text-white") tabular-nums">
+                    @_breachedCount
+                </p>
+            </div>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex items-center gap-4">
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px]">rocket_launch</span>
+            </div>
+            <div>
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Listo para desarrollo</p>
+                <p class="font-display text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                    @_items.Count(x => x.StatusCode == "LISTO_DESARROLLO")
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertas -->
+    @if (!string.IsNullOrWhiteSpace(_successBanner))
+    {
+        <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 text-[13px] font-medium flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">check_circle</span>
+                <span>@_successBanner</span>
+            </div>
+            <button type="button" @onclick="() => _successBanner = null" class="text-emerald-600/70 hover:text-emerald-700 cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(_errorBanner))
+    {
+        <div class="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-[13px] font-medium flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">error</span>
+                <span>@_errorBanner</span>
+            </div>
+            <button type="button" @onclick="() => _errorBanner = null" class="text-red-500/70 hover:text-red-600 cursor-pointer">
+                <span class="material-symbols-outlined text-[17px]">close</span>
+            </button>
+        </div>
+    }
+
+    <!-- Tabla principal -->
+    <div class="rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 shadow-subtle overflow-hidden">
+        <!-- Toolbar -->
+        <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <select @bind="_statusFilter"
+                        class="h-10 pl-3.5 pr-8 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[13px] font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-600">
+                    <option value="">Todos los estados</option>
+                    @foreach (var st in _statuses)
+                    {
+                        <option value="@st.Code">@st.Name</option>
+                    }
+                </select>
+
+                <button type="button"
+                        @onclick="LoadAsync"
+                        class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                    <span class="material-symbols-outlined text-[17px]">refresh</span>
+                    <span>Actualizar</span>
+                </button>
+            </div>
+
+            <div class="relative w-full sm:w-80">
+                <span class="material-symbols-outlined text-[18px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                <input type="text"
+                       @bind="_searchTerm"
+                       @bind:event="oninput"
+                       placeholder="Buscar por REQ-2026-…, título o solicitante…"
+                       class="w-full h-10 pl-9 pr-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[13px] text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" />
+            </div>
+        </div>
+
+        @if (_isLoading)
+        {
+            <div class="p-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <span class="inline-block w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                <span class="text-xs font-medium">Cargando solicitudes…</span>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto w-full">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+                            <th class="px-4 sm:px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Correlativo</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Título del requerimiento</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hidden md:table-cell">Solicitante</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-center hidden sm:table-cell">Ítems</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Estado</th>
+                            <th class="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hidden lg:table-cell">SLA Triaje (9h)</th>
+                            <th class="px-4 sm:px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-[13px]">
+                        @if (!FilteredItems.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="px-5 py-12 text-center text-slate-400 dark:text-slate-500">
+                                    No hay solicitudes registradas que coincidan con el filtro.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var req in FilteredItems)
+                            {
+                                var slaState = req.GetSlaState();
+                                <tr @key="req.Id" class="@GetRowAlertClass(slaState) transition-colors">
+                                    <td class="px-4 sm:px-5 py-3.5 whitespace-nowrap">
+                                        <span class="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
+                                            @req.CorrelativeCode
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3.5 max-w-xs">
+                                        <div class="font-semibold text-slate-900 dark:text-white truncate">@req.Title</div>
+                                        <div class="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums mt-0.5">
+                                            @req.SentAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-slate-600 dark:text-slate-300 hidden md:table-cell">
+                                        <div class="font-medium truncate">@req.RequesterName</div>
+                                        <div class="text-[11px] text-slate-400 truncate">@req.RequesterEmail</div>
+                                    </td>
+                                    <td class="px-4 py-3.5 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-300 hidden sm:table-cell">
+                                        @req.DetailCount
+                                    </td>
+                                    <td class="px-4 py-3.5 whitespace-nowrap">
+                                        <RequirementStatusBadge Label="@req.StatusName" Color="@req.StatusColor" />
+                                    </td>
+                                    <td class="px-4 py-3.5 whitespace-nowrap hidden lg:table-cell">
+                                        <RequirementStatusBadge Label="@req.GetSlaStatusLabel()" Color="@GetSlaColor(slaState)" />
+                                    </td>
+                                    <td class="px-4 sm:px-5 py-3.5 text-right whitespace-nowrap">
+                                        <button type="button"
+                                                @onclick="() => OpenDetailModalAsync(req.Id)"
+                                                class="h-8 px-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/70 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                                            <span class="material-symbols-outlined text-[15px]">@(IsProductOwner ? "rate_review" : "visibility")</span>
+                                            <span>@(IsProductOwner && !req.IsClosed ? "Revisar" : "Ver detalle")</span>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal Crear Solicitud (Solicitante / Admin) -->
+<RequirementCreateModal IsVisible="_showCreateModal"
+                        Model="_createModel"
+                        IsSaving="_isCreating"
+                        ErrorMessage="@_createModalError"
+                        OnSubmit="HandleCreateAsync"
+                        OnClose="CloseCreateModal" />
+
+<!-- Modal Detalle y Evaluación PO -->
+<RequirementDetailModal IsVisible="_showDetailModal"
+                        IsLoading="_isLoadingDetail"
+                        IsSaving="_isSavingDetail"
+                        CanEvaluate="IsProductOwner"
+                        ErrorMessage="@_detailModalError"
+                        Detail="_selectedDetail"
+                        Statuses="_statuses"
+                        OnResolve="HandleResolveAsync"
+                        OnDetailStatusChange="HandleDetailStatusChangeAsync"
+                        OnClose="CloseDetailModal" />
+
+@code {
+    private bool _isLoading = true;
+    private string _searchTerm = string.Empty;
+    private string _statusFilter = string.Empty;
+    private string? _successBanner;
+    private string? _errorBanner;
+
+    private IReadOnlyList<RequirementStatusItem> _statuses = Array.Empty<RequirementStatusItem>();
+    private IReadOnlyList<RequirementSummary> _items = Array.Empty<RequirementSummary>();
+
+    // Modal Crear
+    private bool _showCreateModal;
+    private bool _isCreating;
+    private string? _createModalError;
+    private CreateRequirementModel _createModel = new();
+
+    // Modal Detalle / Evaluación
+    private bool _showDetailModal;
+    private bool _isLoadingDetail;
+    private bool _isSavingDetail;
+    private string? _detailModalError;
+    private RequirementFullDetail? _selectedDetail;
+
+    private Timer? _slaTickTimer;
+
+    private bool IsProductOwner =>
+        AuthService.CurrentUser.HasRole("product_owner") || AuthService.CurrentUser.HasRole("admin");
+
+    private bool CanCreate =>
+        AuthService.CurrentUser.HasRole("solicitante") || AuthService.CurrentUser.HasRole("admin");
+
+    private int _breachedCount =>
+        _items.Count(x => !x.IsClosed && x.GetSlaState() == SlaVisualState.Breached);
+
+    private IEnumerable<RequirementSummary> FilteredItems => _items.Where(item =>
+        (string.IsNullOrWhiteSpace(_statusFilter) || item.StatusCode.Equals(_statusFilter, StringComparison.OrdinalIgnoreCase)) &&
+        (string.IsNullOrWhiteSpace(_searchTerm) ||
+         item.CorrelativeCode.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+         item.Title.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+         item.RequesterName.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _statuses = await RequirementService.GetStatusesAsync();
+        await LoadAsync();
+
+        // Refresco visual de contadores SLA cada 60 segundos mientras el tablero esté abierto
+        _slaTickTimer = new Timer(_ => _ = InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorBanner = null;
+        try
+        {
+            _items = await RequirementService.GetRequirementsAsync(viewAll: IsProductOwner);
+        }
+        catch (Exception)
+        {
+            _errorBanner = "No se pudo cargar el listado de solicitudes desde la base de datos.";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OpenCreateModal()
+    {
+        _createModel = new CreateRequirementModel();
+        _createModalError = null;
+        _showCreateModal = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        _showCreateModal = false;
+        _createModalError = null;
+    }
+
+    private async Task HandleCreateAsync(CreateRequirementModel model)
+    {
+        _isCreating = true;
+        _createModalError = null;
+        _successBanner = null;
+
+        var (result, correlative) = await RequirementService.CreateRequirementAsync(model);
+        _isCreating = false;
+
+        if (!result.Succeeded)
+        {
+            _createModalError = result.ErrorMessage;
+            return;
+        }
+
+        _showCreateModal = false;
+        _successBanner = $"Solicitud {correlative} registrada en estado En Revisión. El SLA de 9 horas hábiles ha iniciado.";
+        await LoadAsync();
+    }
+
+    private async Task OpenDetailModalAsync(int requirementId)
+    {
+        _showDetailModal = true;
+        _isLoadingDetail = true;
+        _detailModalError = null;
+        _selectedDetail = null;
+
+        try
+        {
+            // Regla de negocio PO: al abrir en estado EN_REVISION pasa automáticamente a EN_ANALISIS
+            _selectedDetail = await RequirementService.OpenRequirementDetailAsync(requirementId, IsProductOwner);
+            if (_selectedDetail is null)
+            {
+                _detailModalError = "No se encontró el requerimiento solicitado.";
+            }
+            else if (IsProductOwner)
+            {
+                // Actualizar la fila en la tabla detrás del modal si cambió a EN_ANALISIS
+                _items = await RequirementService.GetRequirementsAsync(viewAll: true);
+            }
+        }
+        catch (Exception)
+        {
+            _detailModalError = "No se pudo abrir el detalle del requerimiento.";
+        }
+        finally
+        {
+            _isLoadingDetail = false;
+        }
+    }
+
+    private void CloseDetailModal()
+    {
+        _showDetailModal = false;
+        _selectedDetail = null;
+        _detailModalError = null;
+    }
+
+    private async Task HandleDetailStatusChangeAsync((int DetailId, int StatusId) args)
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _detailModalError = null;
+        var result = await RequirementService.UpdateDetailStatusAsync(args.DetailId, args.StatusId);
+        if (!result.Succeeded)
+        {
+            _detailModalError = result.ErrorMessage;
+            return;
+        }
+
+        var detail = _selectedDetail.Details.FirstOrDefault(d => d.Id == args.DetailId);
+        var status = _statuses.FirstOrDefault(s => s.Id == args.StatusId);
+        if (detail is not null && status is not null)
+        {
+            detail.StatusId = status.Id;
+            detail.StatusCode = status.Code;
+            detail.StatusName = status.Name;
+            detail.StatusColor = status.Color;
+        }
+    }
+
+    private async Task HandleResolveAsync((bool Approve, string? Observation) args)
+    {
+        if (_selectedDetail is null)
+        {
+            return;
+        }
+
+        _isSavingDetail = true;
+        _detailModalError = null;
+        _successBanner = null;
+
+        var code = _selectedDetail.Header.CorrelativeCode;
+        var result = await RequirementService.ResolveRequirementAsync(_selectedDetail.Header.Id, args.Approve, args.Observation);
+        _isSavingDetail = false;
+
+        if (!result.Succeeded)
+        {
+            _detailModalError = result.ErrorMessage;
+            return;
+        }
+
+        _showDetailModal = false;
+        _selectedDetail = null;
+        _successBanner = args.Approve
+            ? $"Requerimiento {code} aprobado (Listo para Desarrollo). SLA detenido."
+            : $"Requerimiento {code} rechazado. SLA detenido.";
+
+        await LoadAsync();
+    }
+
+    private static string GetSlaColor(SlaVisualState state) => state switch
+    {
+        SlaVisualState.Breached => "red",
+        SlaVisualState.Warning => "amber",
+        SlaVisualState.Stopped => "emerald",
+        _ => "blue"
+    };
+
+    private string GetRowAlertClass(SlaVisualState state)
+    {
+        // Escalado visual de alerta en el dashboard del PO cuando está por vencer o vencido
+        if (!IsProductOwner)
+        {
+            return "hover:bg-slate-50/60 dark:hover:bg-slate-800/30";
+        }
+
+        return state switch
+        {
+            SlaVisualState.Breached => "bg-red-50/60 dark:bg-red-950/20 hover:bg-red-50 dark:hover:bg-red-950/30",
+            SlaVisualState.Warning => "bg-amber-50/50 dark:bg-amber-950/20 hover:bg-amber-50 dark:hover:bg-amber-950/30",
+            _ => "hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
+        };
+    }
+
+    public void Dispose()
+    {
+        _slaTickTimer?.Dispose();
+    }
+}

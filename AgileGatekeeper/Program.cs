@@ -2,7 +2,9 @@ using AgileGatekeeper.Components;
 using AgileGatekeeper.Models.Auth;
 using AgileGatekeeper.Services.Auth;
 using AgileGatekeeper.Services.Database;
+using AgileGatekeeper.Services.Notifications;
 using AgileGatekeeper.Services.Security;
+using AgileGatekeeper.Services.Solicitudes;
 using AgileGatekeeper.Services.Theme;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +26,11 @@ builder.Services.AddScoped<IThemeService, ThemeService>();
 // Seguridad: menú dinámico por rol y administración de roles (configuración en BD)
 builder.Services.AddScoped<IMenuService, MenuService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
+
+// Módulo de Solicitudes, SLA de Triaje y Notificaciones
+builder.Services.AddScoped<IRequirementService, RequirementService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddHostedService<SlaMonitorHostedService>();
 
 var app = builder.Build();
 

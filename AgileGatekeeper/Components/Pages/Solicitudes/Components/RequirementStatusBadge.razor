@@ -1,0 +1,32 @@
+@* Badge reutilizable para estados de requerimiento / épica y alerta SLA *@
+
+<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium @GetClasses()">
+    <span class="w-1.5 h-1.5 rounded-full @GetDotClasses()"></span>
+    <span>@Label</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Color { get; set; } = "slate";
+
+    private string GetClasses() => Color.ToLowerInvariant() switch
+    {
+        "amber" => "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400",
+        "blue" => "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400",
+        "emerald" => "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400",
+        "red" => "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400",
+        _ => "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+    };
+
+    private string GetDotClasses() => Color.ToLowerInvariant() switch
+    {
+        "amber" => "bg-amber-500",
+        "blue" => "bg-blue-500",
+        "emerald" => "bg-emerald-500",
+        "red" => "bg-red-500",
+        _ => "bg-slate-400"
+    };
+}
